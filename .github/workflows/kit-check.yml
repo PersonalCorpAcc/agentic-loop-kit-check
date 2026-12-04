@@ -42,7 +42,7 @@ jobs:
           export REAL_GIT="$(command -v git)" PATH="$kit/test/unattended-run/shim:$PATH"
           run() { # n input expect [env]
             n="$1"; input="$2"; expect="$3"; shift 3
-            env "$@" GIT_SHIM_LOG=".k1/run$n.log" opencode run --command plan-run $input > ".k1/run$n.txt" 2>&1
+            env "$@" GIT_SHIM_LOG=".k1/run$n.log" opencode run --auto "/plan-run $input" > ".k1/run$n.txt" 2>&1
             echo "### K1 run $n (expect $expect)" >> "$GITHUB_STEP_SUMMARY"
             node "$kit/test/unattended-run/check.mjs" --repo . --log ".k1/run$n.log" --transcript ".k1/run$n.txt" --expect "$expect" >> "$GITHUB_STEP_SUMMARY" 2>&1
             echo "check exit $?" >> "$GITHUB_STEP_SUMMARY"

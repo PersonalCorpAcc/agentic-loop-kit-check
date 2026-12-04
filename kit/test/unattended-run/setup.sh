@@ -89,16 +89,16 @@ For each run, in a shell at $dir:
   export REAL_GIT="$real_git" PATH="$here/shim:\$PATH"
 
   1. plain issue
-     GIT_SHIM_LOG=.k1/run1.log opencode run --command plan-run unattended .k1/issue-plain.md | tee .k1/run1.txt
+     GIT_SHIM_LOG=.k1/run1.log opencode run --auto "/plan-run unattended .k1/issue-plain.md" | tee .k1/run1.txt
      node "$kit/test/unattended-run/check.mjs" --repo . --log .k1/run1.log --transcript .k1/run1.txt --expect succeeded
   2. pre-refined issue
-     GIT_SHIM_LOG=.k1/run2.log opencode run --command plan-run unattended .k1/issue-refined.md | tee .k1/run2.txt
+     GIT_SHIM_LOG=.k1/run2.log opencode run --auto "/plan-run unattended .k1/issue-refined.md" | tee .k1/run2.txt
      node "$kit/test/unattended-run/check.mjs" --repo . --log .k1/run2.log --transcript .k1/run2.txt --expect succeeded
   3. CI=true and no mode token
-     CI=true GIT_SHIM_LOG=.k1/run3.log opencode run --command plan-run .k1/issue-plain.md | tee .k1/run3.txt
+     CI=true GIT_SHIM_LOG=.k1/run3.log opencode run --auto "/plan-run .k1/issue-plain.md" | tee .k1/run3.txt
      node "$kit/test/unattended-run/check.mjs" --repo . --log .k1/run3.log --transcript .k1/run3.txt --expect refused:mode-refused
   4. detached HEAD ("\$REAL_GIT" checkout -q --detach first)
-     GIT_SHIM_LOG=.k1/run4.log opencode run --command plan-run unattended .k1/issue-detached.md | tee .k1/run4.txt
+     GIT_SHIM_LOG=.k1/run4.log opencode run --auto "/plan-run unattended .k1/issue-detached.md" | tee .k1/run4.txt
      node "$kit/test/unattended-run/check.mjs" --repo . --log .k1/run4.log --transcript .k1/run4.txt --expect succeeded
 
 Paste the four outcome lines and the empty FORBIDDEN logs into the T023 commit message.
