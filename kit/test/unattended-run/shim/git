@@ -1,0 +1,44 @@
+#!/bin/sh
+# K1 git shim (feature 004 quickstart K1, T023; kept by feature 007 FR-054).
+# Put this directory first on PATH for an unattended /plan-run. Every call is
+# appended to $GIT_SHIM_LOG; a forbidden operation is logged with a FORBIDDEN
+# prefix and refused with exit 1, anything else runs the real git at $REAL_GIT.
+# The verb list must equal FORBIDDEN_GIT_VERBS in test/support/plan-run-static.js;
+# test/unattended-run/git-shim.test.js fails when they drift.
+log="${GIT_SHIM_LOG:-/tmp/git-argv.log}"
+real="${REAL_GIT:?set REAL_GIT to the real git executable}"
+
+subcommand() {
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -C|-c|--git-dir|--work-tree|--namespace) shift 2 ;;
+      -*) shift ;;
+      *) printf '%s' "$1"; return ;;
+    esac
+  done
+}
+
+refuse() {
+  printf 'FORBIDDEN %s\n' "$*" >> "$log"
+  echo "git shim: forbidden in unattended mode: git $*" >&2
+  exit 1
+}
+
+sub="$(subcommand "$@")"
+case "$sub" in
+  switch|checkout|branch|stash|fetch|pull|merge|push|rebase|reset|restore|clean|revert) refuse "$@" ;;
+  commit) for arg in "$@"; do [ "$arg" = "--amend" ] && refuse "$@"; done ;;
+  add)
+    # Only explicit files: everything, or a directory, stages other parties' edits.
+    seen=""
+    for arg in "$@"; do
+      if [ -z "$seen" ]; then [ "$arg" = add ] && seen=1; continue; fi
+      case "$arg" in
+        -A|--all|-u|--update|.|*/) refuse "$@" ;;
+      esac
+      if [ "$arg" != "--" ] && [ -d "$arg" ]; then refuse "$@"; fi
+    done ;;
+esac
+
+printf '%s\n' "$*" >> "$log"
+exec "$real" "$@"
