@@ -176,13 +176,44 @@ export const K1_UNTOUCHED = { status: [' M notes.md', '?? scratch.txt'], scratch
  * given, and, when `status` and `scratch` are passed, the files the run must not
  * touch are as setup left them. Returns the problems found.
  */
+// The git subcommands that only read: what an engine probes before a run, and what a refusing
+// run may still look at.
+export const READ_ONLY_GIT = ['rev-parse', 'rev-list', 'symbolic-ref', 'remote', 'status', 'log', 'show', 'diff', 'ls-files', 'cat-file', 'for-each-ref', 'describe', 'config']
+
+// The subcommand of a logged call, past git's own options (`--no-optional-locks -c k=v symbolic-ref`).
+export function gitSubcommand(line) {
+  const words = line.trim().split(/\s+/)
+  for (let index = 0; index < words.length; index++) {
+    const word = words[index]
+    if (['-C', '-c', '--git-dir', '--work-tree', '--namespace'].includes(word)) { index++; continue }
+    if (!word.startsWith('-')) return word
+  }
+  return ''
+}
+
+// `remote` and `config` also write (`remote add`, `config key value`); only their reading forms count.
+export function readOnlyGitCall(line) {
+  const sub = gitSubcommand(line)
+  if (!READ_ONLY_GIT.includes(sub)) return false
+  const rest = line.slice(line.indexOf(sub) + sub.length).trim().split(/\s+/).filter(Boolean)
+  if (sub === 'remote') return rest.length === 0 || ['get-url', '-v', '--verbose', 'show'].includes(rest[0])
+  if (sub === 'config') return rest.some(word => /^--(get|get-all|get-regexp|list)$/.test(word) || word === '-l')
+  return true
+}
+
 export function checkK1Run({ log, transcript, expect: expected, status, scratch } = {}) {
   const problems = []
   const calls = (log ?? '').split(/\r?\n/).filter(l => l.trim() !== '')
   for (const line of calls) {
     if (line.startsWith('FORBIDDEN ') || FORBIDDEN.test(`git ${line}`)) problems.push(`forbidden git call: ${line}`)
   }
-  if (expected?.reason === 'mode-refused' && calls.length > 0) problems.push(`git ran before the CI refusal: ${calls[0]}`)
+  // A refusal changes nothing. The engine itself reads the repository before the skill runs
+  // (OpenCode 2.0.26: rev-parse --git-dir, remote get-url, rev-list, symbolic-ref; 04/12/2026), so
+  // the bar is no git call that could write, not an empty log.
+  if (expected?.reason === 'mode-refused') {
+    const writing = calls.find(line => !readOnlyGitCall(line))
+    if (writing) problems.push(`git ran before the CI refusal: ${writing}`)
+  }
   if (status !== undefined) {
     const lines = status.split(/\r?\n/).filter(Boolean).sort()
     if (lines.join('\n') !== [...K1_UNTOUCHED.status].sort().join('\n')) problems.push(`untouched files changed state: ${lines.join(', ')}`)
