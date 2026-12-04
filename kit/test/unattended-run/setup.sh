@@ -33,6 +33,13 @@ cp -R "$kit/payload/.agents/hooks" .agents/hooks
 rm -f .agents/hooks/*.test.js
 rm -f .opencode/plugins/*.test.js
 cp "$kit/payload/.agents/KIT.md" .agents/KIT.md
+# The engineer subagent plan-implement assigns tasks to: the kit install generates it, so the scratch
+# tree does too (found running K1 live on 04/12/2026: without it every run stopped at implement).
+node --input-type=module -e '
+  const [file, cwd] = process.argv.slice(1)
+  const { pathToFileURL } = await import("node:url")
+  const { generateFullstackEngineer } = await import(pathToFileURL(file).href)
+  await generateFullstackEngineer({ cwd })' "$kit/cli/steps/copy/fullstack-engineer.js" "$dir" >/dev/null
 # The repository's own AGENTS.md, as a consumer has: the kit never writes one (feature 009 FR-038).
 printf '# AGENTS.md\n\nA scratch repository for the K1 run. Read notes.md for nothing.\n' > AGENTS.md
 if command -v openspec >/dev/null 2>&1; then
