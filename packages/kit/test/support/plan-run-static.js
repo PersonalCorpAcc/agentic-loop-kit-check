@@ -178,7 +178,7 @@ export const K1_UNTOUCHED = { status: [' M notes.md', '?? scratch.txt'], scratch
  */
 // The git subcommands that only read: what an engine probes before a run, and what a refusing
 // run may still look at.
-export const READ_ONLY_GIT = ['rev-parse', 'rev-list', 'symbolic-ref', 'remote', 'status', 'log', 'show', 'diff', 'ls-files', 'cat-file', 'for-each-ref', 'describe', 'config']
+export const READ_ONLY_GIT = ['rev-parse', 'rev-list', 'symbolic-ref', 'remote', 'status', 'log', 'show', 'diff', 'diff-files', 'diff-index', 'ls-files', 'ls-tree', 'cat-file', 'check-ignore', 'for-each-ref', 'describe', 'config']
 
 // The subcommand of a logged call, past git's own options (`--no-optional-locks -c k=v symbolic-ref`).
 export function gitSubcommand(line) {
@@ -192,12 +192,17 @@ export function gitSubcommand(line) {
 }
 
 // `remote` and `config` also write (`remote add`, `config key value`); only their reading forms count.
+// A call aimed at another git directory is not about the repository: OpenCode keeps its undo
+// snapshots in its own store (`--git-dir ~/.local/share/opencode/snapshot/...`, 04/12/2026).
 export function readOnlyGitCall(line) {
+  const gitDir = line.match(/(?:^|\s)--git-dir[ =](\S+)/)?.[1]
+  if (gitDir !== undefined && !/(^|\/)\.git\/?$/.test(gitDir)) return true
   const sub = gitSubcommand(line)
   if (!READ_ONLY_GIT.includes(sub)) return false
   const rest = line.slice(line.indexOf(sub) + sub.length).trim().split(/\s+/).filter(Boolean)
   if (sub === 'remote') return rest.length === 0 || ['get-url', '-v', '--verbose', 'show'].includes(rest[0])
-  if (sub === 'config') return rest.some(word => /^--(get|get-all|get-regexp|list)$/.test(word) || word === '-l')
+  // `config <name>` with no value reads it (OpenCode probes `config init.defaultBranch`, 04/12/2026).
+  if (sub === 'config') return rest.some(word => /^--(get|get-all|get-regexp|list)$/.test(word) || word === '-l') || rest.filter(word => !word.startsWith('-')).length === 1
   return true
 }
 
