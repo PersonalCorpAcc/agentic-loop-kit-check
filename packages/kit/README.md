@@ -77,6 +77,16 @@ fullstack-engineer     subagent. The body build and plan share, and the fallback
 
 Skills and commands are canonical in `.agents/skills/` and `.agents/commands/`, which no engine owns (feature 011). OpenCode reads the skills through `opencode.jsonc` and the generated command adapters in `.opencode/commands/`, with the plugins. Claude Code reads the generated adapters in `.claude/skills/<name>/SKILL.md` (and `.claude/commands/` for a command with no skill of its name), which name their canonical file. Tiered subagents and the subagent monitor are OpenCode plugins with no Claude Code equivalent. Other engines read `.agents/skills/<name>/SKILL.md` directly. An existing `.claude` file the kit did not write is kept and reported.
 
+| Engine | Reads | Does not read |
+|---|---|---|
+| OpenCode | `.agents/skills/` (through `opencode.jsonc`), `.opencode/commands/`, `.opencode/plugins/`, `.opencode/agents/` | `.claude/` |
+| Claude Code | `.claude/skills/`, `.claude/commands/`, `.claude/settings.json` (the pre-tool hook) | `.agents/` directly; its adapters name the canonical file there |
+
+Checked live on 04/12/2026 (feature 011 T010, research R3): with the kit installed for both engines,
+OpenCode 2.0.26 listed each of the kit's skills once, beside its own `opencode` and `report`, and
+none twice, so its Claude-compatible discovery needs no switch in `opencode.jsonc`. Claude Code's
+half was checked on 01/12/2026 (T043).
+
 ## Token budget controls
 
 Long unattended sessions consume tokens. Set provider-side soft and hard limits first; route cheap models to orchestration and capable ones to implementation; install the quota plugin (`@slkiser/opencode-quota`) and check `/quota` between waves.

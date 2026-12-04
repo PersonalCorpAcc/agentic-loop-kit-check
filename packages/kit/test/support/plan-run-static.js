@@ -193,5 +193,9 @@ export function checkK1Run({ log, transcript, expect: expected, status, scratch 
   if (!m) problems.push(`last line is not an outcome line: ${last}`)
   else if (expected && m[1] !== expected.outcome) problems.push(`outcome=${m[1]}, expected ${expected.outcome}`)
   else if (expected?.reason && m[5] !== expected.reason) problems.push(`reason=${m[5]}, expected ${expected.reason}`)
+  // A run that says it committed made git calls; a log without one means the shim never saw the
+  // run, so "no forbidden call" proves nothing (04/12/2026: OpenCode 2.x's shared background
+  // service kept its own PATH, and every shim log was empty).
+  if (m && Number(m[4]) > 0 && !calls.some(line => /^commit\b/.test(line))) problems.push(`the run reports ${m[4]} commit(s) but the shim logged no git commit: it was not on the run's PATH`)
   return problems
 }

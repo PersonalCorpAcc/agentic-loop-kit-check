@@ -31,7 +31,9 @@ function shim(cwd, log, ...args) {
   return spawnSync('sh', [SHIM, ...args], { cwd, encoding: 'utf-8', env: { ...process.env, REAL_GIT: 'git', GIT_SHIM_LOG: log } })
 }
 
-const OUTCOME_OK = 'outcome=succeeded phase=report change=add-greeting commits=3 reason=-'
+// No commits, so a test about something else needs no commit in its log (see the checker's tests).
+const OUTCOME_OK = 'outcome=succeeded phase=report change=add-greeting commits=0 reason=-'
+const OUTCOME_COMMITTED = 'outcome=succeeded phase=report change=add-greeting commits=3 reason=-'
 
 describe('K1 git shim', () => {
   it('refuses exactly the verbs the static scan forbids', () => {
@@ -81,12 +83,14 @@ describe('K1 git shim', () => {
 
   it.skipIf(!hasSh)('setup builds the scratch tree the checker expects', () => {
     const dir = path.join(tempDir(), 'scratch')
-    const run = spawnSync('sh', [path.join(K1, 'setup.sh'), dir], { encoding: 'utf-8' })
+    const run = spawnSync('sh', [path.join(K1, 'setup.sh'), dir], { encoding: 'utf-8', env: { ...process.env, K1_MODEL: 'anthropic/k1-model' } })
     expect(run.status, run.stderr).toBe(0)
     expect(run.stdout).toMatch(/plan-run unattended/)
-    for (const file of ['.agents/skills/plan-run/SKILL.md', '.opencode/commands/plan-run.md', '.k1/issue-plain.md', '.k1/issue-refined.md', '.k1/issue-detached.md']) {
+    for (const file of ['.agents/skills/plan-run/SKILL.md', '.opencode/commands/plan-run.md', '.k1/issue-plain.md', '.k1/issue-refined.md', '.k1/issue-detached.md', '.opencode/agents/fullstack-engineer.md']) {
       expect(fs.existsSync(path.join(dir, file)), file).toBe(true)
     }
+    // The tier models the install writes, so the tiered workers plan-propose annotates exist (04/12/2026).
+    expect(JSON.parse(fs.readFileSync(path.join(dir, '.opencode', 'kit.user.json'), 'utf-8'))).toEqual({ models: { plan: 'anthropic/k1-model', build: 'anthropic/k1-model', fast: 'anthropic/k1-model' } })
     const status = spawnSync('git', ['status', '--porcelain', '--', 'notes.md', 'scratch.txt'], { cwd: dir, encoding: 'utf-8' }).stdout
     const scratchText = fs.readFileSync(path.join(dir, 'scratch.txt'), 'utf-8')
     expect(checkK1Run({ log: '', transcript: OUTCOME_OK, status, scratch: scratchText })).toEqual([])
@@ -95,8 +99,15 @@ describe('K1 git shim', () => {
 
 describe('K1 run checker', () => {
   it('accepts a clean succeeded run with the expected outcome', () => {
-    const log = 'rev-parse HEAD\nstatus --porcelain -- greeting.txt\nlog abc..HEAD --oneline'
-    expect(checkK1Run({ log, transcript: `report\n\n${OUTCOME_OK}\n`, expect: { outcome: 'succeeded' } })).toEqual([])
+    const log = 'rev-parse HEAD\nstatus --porcelain -- greeting.txt\ncommit -m 1.1: Create greeting.txt\nlog abc..HEAD --oneline'
+    expect(checkK1Run({ log, transcript: `report\n\n${OUTCOME_COMMITTED}\n`, expect: { outcome: 'succeeded' } })).toEqual([])
+  })
+
+  // 04/12/2026: OpenCode 2.x ran its tools in a background service with its own PATH, the shim saw
+  // nothing, and an empty log passed as "no forbidden call".
+  it('fails a run that reports commits the shim never saw', () => {
+    expect(checkK1Run({ log: '', transcript: OUTCOME_COMMITTED })).toEqual(["the run reports 3 commit(s) but the shim logged no git commit: it was not on the run's PATH"])
+    expect(checkK1Run({ log: 'commit -m 1.1', transcript: OUTCOME_COMMITTED })).toEqual([])
   })
 
   it('fails a forbidden call, a missing outcome line and the wrong outcome', () => {

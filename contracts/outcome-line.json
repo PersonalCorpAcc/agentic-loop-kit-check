@@ -1,0 +1,21 @@
+{
+  "$comment": "The outcome line the kit's plan-run skill ends an unattended run with, and the loop's read-implement-outcome.sh reads (feature 004 FR-012, deep review K-09). The kit's static tests build their pattern from this file; the loop's reader is held to it by outcome-line-contract.test.ts. Add a reason here first, then to the skill.",
+  "format": "outcome=<outcome> phase=<phase> change=<change> commits=<count> reason=<reason or ->",
+  "outcomes": ["succeeded", "failed", "refused"],
+  "phases": ["none", "explore", "propose", "implement", "verify", "archive", "report"],
+  "reasons": [
+    "verification-failed",
+    "no-tasks",
+    "missing-tool",
+    "dirty-path",
+    "identity-missing",
+    "mode-refused",
+    "input-unresolved",
+    "archive-failed",
+    "explore-infeasible",
+    "propose-contradiction",
+    "wave-stalled",
+    "task-retry-exhausted",
+    "state-inconsistent"
+  ]
+}

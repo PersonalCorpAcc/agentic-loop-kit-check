@@ -20,7 +20,7 @@ jobs:
       - name: Install OpenCode, OpenSpec and the kit's dependencies
         run: |
           npm install -g @opencode/cli@2.0.26 "@fission-ai/openspec@1.8.0"
-          (cd kit && npm install --omit=dev --no-audit --no-fund)
+          (cd packages/kit && npm install --omit=dev --no-audit --no-fund)
           opencode --version
       - name: OpenCode's configuration, as the loop writes it (the key stays in the environment)
         run: |
@@ -36,15 +36,15 @@ jobs:
       - name: K1 (004 T023), four runs with the git shim
         run: |
           set +e
-          k1="$RUNNER_TEMP/k1"; kit="$PWD/kit"
+          k1="$RUNNER_TEMP/k1"; kit="$PWD/packages/kit"
           K1_MODEL="anthropic-direct/$MODEL" sh "$kit/test/unattended-run/setup.sh" "$k1" > "$RUNNER_TEMP/k1-setup.txt"
           cd "$k1"
           export REAL_GIT="$(command -v git)" PATH="$kit/test/unattended-run/shim:$PATH"
           run() { # n input expect [env]
             n="$1"; input="$2"; expect="$3"; shift 3
-            env "$@" GIT_SHIM_LOG=".k1/run$n.log" opencode run --auto "/plan-run $input" > ".k1/run$n.txt" 2>&1
+            env "$@" GIT_SHIM_LOG=".k1/run$n.log" opencode run --standalone --auto "/plan-run $input" > ".k1/run$n.txt" 2>&1
             echo "### K1 run $n (expect $expect)" >> "$GITHUB_STEP_SUMMARY"
-            node "$kit/test/unattended-run/check.mjs" --repo . --log ".k1/run$n.log" --transcript ".k1/run$n.txt" --expect "$expect" >> "$GITHUB_STEP_SUMMARY" 2>&1
+            node "$kit/test/unattended-run/check.mjs" --repo . --log ".k1/run$n.log" --transcript ".k1/run$n.txt" --expect "$expect" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
             echo "check exit $?" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             grep -E '^outcome=' ".k1/run$n.txt" | tail -1 >> "$GITHUB_STEP_SUMMARY"
@@ -65,7 +65,7 @@ jobs:
           git init -q && git config user.name kit-check && git config user.email kit-check@example.invalid
           printf '# AGENTS.md\n\nA scratch repository for the duplicate check.\n' > AGENTS.md
           git add -A && git commit -q -m baseline
-          node "$GITHUB_WORKSPACE/kit/cli/index.js" install --yes --engine opencode --engine claude > "$RUNNER_TEMP/kit-install.txt" 2>&1; echo "kit install exit $?"
+          node "$GITHUB_WORKSPACE/packages/kit/cli/index.js" install --yes --engine opencode --engine claude > "$RUNNER_TEMP/kit-install.txt" 2>&1; echo "kit install exit $?"
           tail -20 "$RUNNER_TEMP/kit-install.txt"
           echo "=== files"; find .agents .claude .opencode -maxdepth 2 2>/dev/null | sort | head -80
           echo "=== opencode help"; opencode --help 2>&1 | head -40
