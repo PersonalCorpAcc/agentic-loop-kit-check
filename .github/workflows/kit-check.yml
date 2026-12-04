@@ -37,7 +37,7 @@ jobs:
         run: |
           set +e
           k1="$RUNNER_TEMP/k1"; kit="$PWD/kit"
-          sh "$kit/test/unattended-run/setup.sh" "$k1" > "$RUNNER_TEMP/k1-setup.txt"
+          K1_MODEL="anthropic-direct/$MODEL" sh "$kit/test/unattended-run/setup.sh" "$k1" > "$RUNNER_TEMP/k1-setup.txt"
           cd "$k1"
           export REAL_GIT="$(command -v git)" PATH="$kit/test/unattended-run/shim:$PATH"
           run() { # n input expect [env]

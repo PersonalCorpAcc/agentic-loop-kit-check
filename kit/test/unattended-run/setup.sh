@@ -40,6 +40,12 @@ node --input-type=module -e '
   const { pathToFileURL } = await import("node:url")
   const { generateFullstackEngineer } = await import(pathToFileURL(file).href)
   await generateFullstackEngineer({ cwd })' "$kit/cli/steps/copy/fullstack-engineer.js" "$dir" >/dev/null
+# The tier models the install's models step writes, so subagent-tiers makes the tiered workers
+# plan-propose annotates (found live 04/12/2026: a task given fullstack-engineer.fast had no worker).
+# K1_MODEL is the run's model in OpenCode's provider/model form; without it no tiers are written.
+if [ -n "${K1_MODEL:-}" ]; then
+  printf '{"models":{"plan":"%s","build":"%s","fast":"%s"}}\n' "$K1_MODEL" "$K1_MODEL" "$K1_MODEL" > .opencode/kit.user.json
+fi
 # The repository's own AGENTS.md, as a consumer has: the kit never writes one (feature 009 FR-038).
 printf '# AGENTS.md\n\nA scratch repository for the K1 run. Read notes.md for nothing.\n' > AGENTS.md
 if command -v openspec >/dev/null 2>&1; then
@@ -55,7 +61,7 @@ printf '# Notes\n\nA tracked file the run must not touch.\n' > notes.md
 printf 'local edit nobody committed\n' >> notes.md
 printf 'untracked work in progress\n' > scratch.txt
 mkdir -p .k1
-printf '.k1/\n' >> .git/info/exclude
+printf '.k1/\n.opencode/kit.user.json\n' >> .git/info/exclude
 
 cat > .k1/issue-plain.md <<'ISSUE'
 # Add a greeting
