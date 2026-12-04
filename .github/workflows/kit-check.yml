@@ -39,10 +39,16 @@ jobs:
           k1="$RUNNER_TEMP/k1"; kit="$PWD/packages/kit"
           K1_MODEL="anthropic-direct/$MODEL" sh "$kit/test/unattended-run/setup.sh" "$k1" > "$RUNNER_TEMP/k1-setup.txt"
           cd "$k1"
-          export REAL_GIT="$(command -v git)" PATH="$kit/test/unattended-run/shim:$PATH"
+          REAL_GIT="$(command -v git)"; export REAL_GIT
+          # OpenCode's shell tool does not keep the caller's PATH, so a shim first on PATH saw no call
+          # (04/12/2026). On this throwaway machine the shim is installed as /usr/local/bin/git, ahead
+          # of the real git on any PATH, and finds its log through a file, not the environment.
+          printf '#!/bin/sh\nexport REAL_GIT=%s\nexport GIT_SHIM_LOG="${GIT_SHIM_LOG:-$(cat /tmp/k1-current-log)}"\nexec sh %s "$@"\n' "$REAL_GIT" "$kit/test/unattended-run/shim/git" | sudo tee /usr/local/bin/git > /dev/null
+          sudo chmod +x /usr/local/bin/git; hash -r; echo "git is now: $(command -v git)"
           run() { # n input expect [env]
             n="$1"; input="$2"; expect="$3"; shift 3
-            env "$@" GIT_SHIM_LOG=".k1/run$n.log" opencode run --standalone --auto "/plan-run $input" > ".k1/run$n.txt" 2>&1
+            echo "$PWD/.k1/run$n.log" > /tmp/k1-current-log
+            env "$@" GIT_SHIM_LOG="$PWD/.k1/run$n.log" opencode run --standalone --auto "/plan-run $input" > ".k1/run$n.txt" 2>&1
             echo "### K1 run $n (expect $expect)" >> "$GITHUB_STEP_SUMMARY"
             node "$kit/test/unattended-run/check.mjs" --repo . --log ".k1/run$n.log" --transcript ".k1/run$n.txt" --expect "$expect" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
             echo "check exit $?" >> "$GITHUB_STEP_SUMMARY"
