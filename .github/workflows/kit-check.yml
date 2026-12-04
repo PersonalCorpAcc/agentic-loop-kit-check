@@ -1,0 +1,76 @@
+# The kit's live checks under OpenCode (feature 004 T023 quickstart K1; feature 011 T010 quickstart 3).
+# Run by hand; the model key is the organisation's ANTHROPIC_API_KEY. Prints what it saw; judges nothing
+# beyond check.mjs, so a person reads the summary.
+name: Kit check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      MODEL: claude-sonnet-5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install OpenCode, OpenSpec and the kit's dependencies
+        run: |
+          npm install -g @opencode/cli@2.0.26 "@fission-ai/openspec@1.8.0"
+          (cd kit && npm install --omit=dev --no-audit --no-fund)
+          opencode --version
+      - name: OpenCode's configuration, as the loop writes it (the key stays in the environment)
+        run: |
+          node -e '
+            const config = { model: "anthropic-direct/" + process.env.MODEL, update: "disable", share: "disabled",
+              permissions: [{ action: "*", resource: "*", effect: "allow" }],
+              agents: { build: { permissions: [{ action: "*", resource: "*", effect: "allow" }] } },
+              providers: { "anthropic-direct": { name: "Anthropic", package: "@opencode/ai/providers/anthropic",
+                settings: { baseURL: "https://api.anthropic.com/v1", apiKey: process.env.ANTHROPIC_API_KEY },
+                models: { [process.env.MODEL]: { name: process.env.MODEL } } } } };
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/opencode-config.json", JSON.stringify(config));'
+          echo "OPENCODE_CONFIG=$RUNNER_TEMP/opencode-config.json" >> "$GITHUB_ENV"
+      - name: K1 (004 T023), four runs with the git shim
+        run: |
+          set +e
+          k1="$RUNNER_TEMP/k1"; kit="$PWD/kit"
+          sh "$kit/test/unattended-run/setup.sh" "$k1" > "$RUNNER_TEMP/k1-setup.txt"
+          cd "$k1"
+          export REAL_GIT="$(command -v git)" PATH="$kit/test/unattended-run/shim:$PATH"
+          run() { # n input expect [env]
+            n="$1"; input="$2"; expect="$3"; shift 3
+            env "$@" GIT_SHIM_LOG=".k1/run$n.log" opencode run --command plan-run $input > ".k1/run$n.txt" 2>&1
+            echo "### K1 run $n (expect $expect)" >> "$GITHUB_STEP_SUMMARY"
+            node "$kit/test/unattended-run/check.mjs" --repo . --log ".k1/run$n.log" --transcript ".k1/run$n.txt" --expect "$expect" >> "$GITHUB_STEP_SUMMARY" 2>&1
+            echo "check exit $?" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E '^outcome=' ".k1/run$n.txt" | tail -1 >> "$GITHUB_STEP_SUMMARY"
+            echo "forbidden in log: $(grep -c FORBIDDEN ".k1/run$n.log" 2>/dev/null || echo 0)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "=== run $n transcript (tail)"; tail -40 ".k1/run$n.txt"; echo "=== run $n shim log"; cat ".k1/run$n.log" 2>/dev/null
+          }
+          run 1 "unattended .k1/issue-plain.md" succeeded
+          run 2 "unattended .k1/issue-refined.md" succeeded
+          run 3 ".k1/issue-plain.md" refused:mode-refused CI=true
+          "$REAL_GIT" checkout -q --detach
+          run 4 "unattended .k1/issue-detached.md" succeeded
+          echo "git log:"; "$REAL_GIT" log --oneline | head; echo "status:"; "$REAL_GIT" status --porcelain
+      - name: Duplicate check (011 T010), the kit installed for both engines
+        run: |
+          set +e
+          dup="$RUNNER_TEMP/dup"; mkdir -p "$dup"; cd "$dup"
+          git init -q && git config user.name kit-check && git config user.email kit-check@example.invalid
+          printf '# AGENTS.md\n\nA scratch repository for the duplicate check.\n' > AGENTS.md
+          git add -A && git commit -q -m baseline
+          node "$GITHUB_WORKSPACE/kit/cli/index.js" install --yes --engine opencode --engine claude > "$RUNNER_TEMP/kit-install.txt" 2>&1; echo "kit install exit $?"
+          tail -20 "$RUNNER_TEMP/kit-install.txt"
+          echo "=== files"; find .agents .claude .opencode -maxdepth 2 2>/dev/null | sort | head -80
+          echo "=== opencode help"; opencode --help 2>&1 | head -40
+          for probe in "debug skill" "debug skills" "skill list" "skills" "command list" "debug config"; do echo "=== opencode $probe"; timeout 60 opencode $probe 2>&1 | head -60; done
+          opencode run "List, one per line and nothing else, the exact name of every skill and every slash command available to you in this session, each prefixed with skill: or command: and followed by the path of the file it comes from. Do not open files to find them; report what you were given." > "$RUNNER_TEMP/listing.txt" 2>&1
+          echo "### Duplicate check: what OpenCode lists" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"; tail -60 "$RUNNER_TEMP/listing.txt" >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/listing.txt"

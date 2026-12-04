@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+import chalk from 'chalk'
+import { createRequire } from 'node:module'
+import { runInstall } from './commands/install.js'
+import { runJoin } from './commands/join.js'
+import { runUpdate } from './commands/update.js'
+import { runSingleCommand } from './commands/single.js'
+import { runWizard } from './commands/wizard.js'
+import { exit } from './lib/process.js'
+import { StepError } from './lib/errors.js'
+import { npxCommand } from './lib/package-identity.js'
+
+function printHelp(version) {
+  console.log(`Software Factory kit v${version}`)
+  console.log()
+  console.log('Usage:')
+  const single = npxCommand('<command>')
+  console.log(`  ${npxCommand().padEnd(single.length)}   Install the kit (full wizard)`)
+  console.log(`  ${npxCommand('install --yes [--engine <opencode|claude>]')}   Install with no questions, for the engines named`)
+  console.log(`  ${single}   Run a single step command`)
+  console.log()
+  console.log('Commands:')
+  console.log('  update          Bring the kit up to date from saved config (no prompts)')
+  console.log('  update --check  Report what update would refresh or keep, write nothing; exit 1 if anything differs (--json for JSON)')
+  console.log('  join            Set up a teammate\'s machine (checks & local installs only)')
+  console.log('  onboard         Add the onboarding set, which drafts this repository\'s own documents in a pull request')
+  console.log('  platform        Run platform selection step')
+  console.log('  copy            Run content copy step')
+  console.log('  openspec        Run OpenSpec initialization step')
+  console.log('  models          Run models selection step')
+  console.log('  optimization    Run token optimization tools step')
+  console.log('  metadata        Write onboarding metadata step')
+  console.log('  strict-config   Make opencode.jsonc strict JSON (remove comments); --check only reports, exit 2 if comments')
+  console.log()
+  console.log('Options:')
+  console.log('  -h, --help      Show this help message')
+}
+
+if (process.stdout.isTTY) console.clear()
+console.log()
+const require = createRequire(import.meta.url)
+const { version } = require('../package.json')
+const args = process.argv.slice(2)
+
+if (args.includes('-h') || args.includes('--help')) {
+  printHelp(version)
+  exit()
+}
+
+// Ctrl-C out of an @inquirer prompt throws ExitPromptError; that is a normal
+// cancellation, not a crash, so it must not exit non-zero.
+async function main() {
+  if (args.length === 0) {
+    await runWizard(version)
+    return
+  }
+  if (args[0] === 'join') {
+    await runJoin()
+    return
+  }
+  if (args[0] === 'install') {
+    await runInstall(args.slice(1))
+    return
+  }
+  if (args[0] === 'update') {
+    await runUpdate({ check: args.includes('--check'), json: args.includes('--json') })
+    return
+  }
+  if (!await runSingleCommand(args[0])) {
+    console.log(chalk.red(`Unknown command: ${args[0]}`))
+    console.log()
+    printHelp(version)
+    exit(1)
+  }
+}
+
+try {
+  await main()
+} catch (err) {
+  if (err.name === 'ExitPromptError') {
+    console.log()
+    console.log(chalk.yellow('Cancelled.'))
+  } else if (err instanceof StepError) {
+    console.error(chalk.red(err.message))
+    exit(err.exitCode)
+  } else {
+    console.error(chalk.red('\nUnexpected error:'), err.message)
+    exit(1)
+  }
+}
+exit()

@@ -1,0 +1,80 @@
+import js from '@eslint/js'
+import globals from 'globals'
+
+export default [
+  {
+    ignores: [
+      'node_modules/**',
+      'coverage/**',
+      'dist/**',
+      'payload/**/node_modules/**',
+      'payload/.opencode/package-lock.json',
+      'payload/**/*.tsx',
+    ],
+  },
+  js.configs.recommended,
+  {
+    files: ['cli/**/*.js', 'test/**/*.js', 'test/**/*.mjs', 'scripts/**/*.mjs', '*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      'array-callback-return': 'error',
+      'block-scoped-var': 'error',
+      'curly': ['error', 'multi-line'],
+      'eqeqeq': ['error', 'always', { null: 'ignore' }],
+      'no-alert': 'error',
+      'no-console': 'off',
+      'no-constant-binary-expression': 'error',
+      'no-duplicate-imports': 'error',
+      'no-else-return': 'error',
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-implied-eval': 'error',
+      'no-lone-blocks': 'error',
+      'no-promise-executor-return': 'error',
+      'no-return-await': 'error',
+      'no-self-compare': 'error',
+      'no-template-curly-in-string': 'error',
+      'no-unmodified-loop-condition': 'error',
+      'no-unneeded-ternary': 'error',
+      'no-unreachable-loop': 'error',
+      'no-unused-vars': ['error', {
+        argsIgnorePattern: '^_',
+        caughtErrorsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+      }],
+      'no-use-before-define': ['error', { functions: false, classes: true, variables: true }],
+      'object-shorthand': ['error', 'always'],
+      'prefer-const': ['error', { destructuring: 'all' }],
+      'prefer-template': 'error',
+      'require-atomic-updates': 'error'
+    }
+  },
+  {
+    files: ['cli/**/*.test.js', 'test/**/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      'no-console': 'off',
+    },
+  },
+  {
+    files: ['payload/**/*.js', 'payload/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      'no-console': 'off',
+      'no-empty': ['error', { allowEmptyCatch: true }],
+    },
+  },
+]
